@@ -1,0 +1,3 @@
+import { backend, forward } from "@/lib/server";
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) { const { id } = await params; try { return forward(await backend(`/api/conversations/${encodeURIComponent(id)}`)); } catch { return Response.json({ detail: "Backend unavailable" }, { status: 503 }); } }
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) { const { id } = await params; try { return forward(await backend(`/api/conversations/${encodeURIComponent(id)}`, { method: "DELETE" })); } catch { return Response.json({ detail: "Backend unavailable" }, { status: 503 }); } }
