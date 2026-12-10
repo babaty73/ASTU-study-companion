@@ -1,4 +1,4 @@
-import hashlib, io
+import hashlib, io, logging
 from datetime import datetime, timezone
 from bson import ObjectId
 import cloudinary, cloudinary.uploader
@@ -10,6 +10,8 @@ from ..config import settings
 from ..database import db
 from ..security import current_user
 from ..services.ai import embed_text
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 cloudinary.config(cloud_name=settings.cloudinary_cloud_name, api_key=settings.cloudinary_api_key, api_secret=settings.cloudinary_api_secret, secure=True)
@@ -57,9 +59,10 @@ async def upload_pdf(file: UploadFile = File(...), user=Depends(current_user)):
         await db.chunks.insert_many(records, ordered=True)
         await db.documents.update_one({"_id": ins.inserted_id, "owner_id": owner}, {"$set": {"status": "processed", "chunk_count": len(records), "processed_at": datetime.now(timezone.utc)}})
     except Exception:
+        logger.exception("PDF processing failed for document %s", did)
         await db.chunks.delete_many({"owner_id": owner, "document_id": did})
         await db.documents.update_one({"_id": ins.inserted_id, "owner_id": owner}, {"$set": {"status": "failed", "error_code": "PROCESSING_FAILED"}})
-        raise HTTPException(502, "PDF was received but processing failed. You can delete it and retry.")
+        raise HTTPException(502, "PDF was received but processing failed. Check the Render logs for the document-processing error, then retry.")
     return {"id": did, "filename": doc["filename"], "status": "processed", "page_count": doc["page_count"], "chunk_count": len(records)}
 
 @router.delete("/{document_id}")
