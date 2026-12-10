@@ -239,7 +239,7 @@ export default function Chat() {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!file.name.toLowerCase().endsWith(".pdf") || file.type !== "application/pdf") {
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
       setError("Please choose a valid PDF file.");
       event.target.value = "";
       return;
