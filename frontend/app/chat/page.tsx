@@ -17,11 +17,31 @@ type DocumentItem = {
   status: string;
   page_count?: number;
 };
+type Theme = "light" | "dark";
 
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 async function readJson(response: Response) {
   return response.json().catch(() => ({}));
+}
+
+function MenuIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>;
+}
+function SunIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" /></svg>;
+}
+function MoonIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8 8.6 8.6 0 1 0 20.2 15.2Z" /></svg>;
+}
+function PaperclipIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21.4 11.1-8.9 8.8a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5" /></svg>;
+}
+function SendIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" /></svg>;
+}
+function FileIcon() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M8 13h8M8 17h8" /></svg>;
 }
 
 export default function Chat() {
@@ -38,6 +58,24 @@ export default function Chat() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [theme, setTheme] = useState<Theme>("light");
+  const [themeReady, setThemeReady] = useState(false);
+
+  useEffect(() => {
+    const stored = window.localStorage.getItem("astu-theme");
+    const preferred: Theme = stored === "dark" || stored === "light"
+      ? stored
+      : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.dataset.theme = preferred;
+    setTheme(preferred);
+    setThemeReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!themeReady) return;
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem("astu-theme", theme);
+  }, [theme, themeReady]);
 
   const refreshLists = useCallback(async () => {
     const [conversationResponse, documentResponse] = await Promise.all([
@@ -58,12 +96,11 @@ export default function Chat() {
       readJson(conversationResponse),
       readJson(documentResponse),
     ]);
-    setConversations(Array.isArray(conversationData) ? conversationData : []);
-    setDocuments(Array.isArray(documentData) ? documentData : []);
-    return {
-      conversations: Array.isArray(conversationData) ? conversationData : [],
-      documents: Array.isArray(documentData) ? documentData : [],
-    };
+    const safeConversations = Array.isArray(conversationData) ? conversationData : [];
+    const safeDocuments = Array.isArray(documentData) ? documentData : [];
+    setConversations(safeConversations);
+    setDocuments(safeDocuments);
+    return { conversations: safeConversations as Conversation[], documents: safeDocuments as DocumentItem[] };
   }, []);
 
   const openConversation = useCallback(async (id: string) => {
@@ -73,9 +110,7 @@ export default function Chat() {
         cache: "no-store",
       });
       const payload = await readJson(response);
-      if (!response.ok) {
-        throw new Error(payload.detail || "Could not open this conversation.");
-      }
+      if (!response.ok) throw new Error(payload.detail || "Could not open this conversation.");
       setActiveConversation(id);
       setMessages(Array.isArray(payload.messages) ? payload.messages : []);
       router.replace("/chat?conversation=" + encodeURIComponent(id), { scroll: false });
@@ -91,9 +126,7 @@ export default function Chat() {
     async function initialize() {
       setInitializing(true);
       setError("");
-      if (window.matchMedia("(max-width: 760px)").matches) {
-        setSidebarOpen(false);
-      }
+      if (window.matchMedia("(max-width: 760px)").matches) setSidebarOpen(false);
 
       try {
         const me = await fetch("/api/auth/me", { cache: "no-store" });
@@ -107,11 +140,9 @@ export default function Chat() {
 
         const requestedId = new URLSearchParams(window.location.search).get("conversation");
         const requestedExists = requestedId
-          ? loaded.conversations.some((item: Conversation) => item.id === requestedId)
+          ? loaded.conversations.some((item) => item.id === requestedId)
           : false;
-        const selectedId = requestedExists
-          ? requestedId
-          : loaded.conversations[0]?.id;
+        const selectedId = requestedExists ? requestedId : loaded.conversations[0]?.id;
 
         if (selectedId) {
           const response = await fetch(
@@ -119,9 +150,7 @@ export default function Chat() {
             { cache: "no-store" },
           );
           const payload = await readJson(response);
-          if (!response.ok) {
-            throw new Error(payload.detail || "Could not restore your last conversation.");
-          }
+          if (!response.ok) throw new Error(payload.detail || "Could not restore your last conversation.");
           if (cancelled) return;
           setActiveConversation(selectedId);
           setMessages(Array.isArray(payload.messages) ? payload.messages : []);
@@ -134,18 +163,14 @@ export default function Chat() {
           if (requestedId) router.replace("/chat", { scroll: false });
         }
       } catch (cause) {
-        if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : "Could not load your workspace.");
-        }
+        if (!cancelled) setError(cause instanceof Error ? cause.message : "Could not load your workspace.");
       } finally {
         if (!cancelled) setInitializing(false);
       }
     }
 
     void initialize();
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [refreshLists, router]);
 
   function startNewConversation() {
@@ -161,7 +186,7 @@ export default function Chat() {
   async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const question = draft.trim();
-    if (!question || busy) return;
+    if (!question || busy || initializing) return;
 
     setDraft("");
     setError("");
@@ -179,15 +204,10 @@ export default function Chat() {
         }),
       });
       const payload = await readJson(response);
-      if (!response.ok) {
-        throw new Error(payload.detail || "Your message could not be processed.");
-      }
+      if (!response.ok) throw new Error(payload.detail || "Your message could not be processed.");
 
       setActiveConversation(payload.conversation_id);
-      router.replace(
-        "/chat?conversation=" + encodeURIComponent(payload.conversation_id),
-        { scroll: false },
-      );
+      router.replace("/chat?conversation=" + encodeURIComponent(payload.conversation_id), { scroll: false });
       setMessages((current) => [
         ...current,
         {
@@ -204,17 +224,28 @@ export default function Chat() {
     }
   }
 
+  function handleComposerKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (
+      event.key === "Enter" &&
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing
+    ) {
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+    }
+  }
+
   async function uploadDocument(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    if (!file.name.toLowerCase().endsWith(".pdf")) {
-      setError("Only PDF files are supported.");
+    if (!file.name.toLowerCase().endsWith(".pdf") || file.type !== "application/pdf") {
+      setError("Please choose a valid PDF file.");
       event.target.value = "";
       return;
     }
     if (file.size > MAX_UPLOAD_BYTES) {
-      setError("This upload currently supports PDFs up to 4 MiB. Larger files need the direct-upload flow.");
+      setError("This upload route supports PDFs up to 4 MiB. Choose a smaller PDF for now.");
       event.target.value = "";
       return;
     }
@@ -226,18 +257,13 @@ export default function Chat() {
     setUploading(true);
 
     try {
-      const response = await fetch("/api/documents", {
-        method: "POST",
-        body: form,
-      });
+      const response = await fetch("/api/documents", { method: "POST", body: form });
       const payload = await readJson(response);
       if (!response.ok) {
-        throw new Error(
-          (payload.detail || "Upload failed.") + " (HTTP " + response.status + ")",
-        );
+        throw new Error((payload.detail || "Upload failed.") + " (HTTP " + response.status + ")");
       }
       await refreshLists();
-      setNotice(file.name + " was uploaded and processed.");
+      setNotice(file.name + " is ready. You can ask questions about it now.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not upload this PDF.");
     } finally {
@@ -259,9 +285,7 @@ export default function Chat() {
     if (!window.confirm("Delete this PDF and its searchable chunks?")) return;
     setError("");
     try {
-      const response = await fetch("/api/documents/" + encodeURIComponent(id), {
-        method: "DELETE",
-      });
+      const response = await fetch("/api/documents/" + encodeURIComponent(id), { method: "DELETE" });
       const payload = await readJson(response);
       if (!response.ok) throw new Error(payload.detail || "Could not delete this document.");
       await refreshLists();
@@ -274,9 +298,7 @@ export default function Chat() {
     if (!window.confirm("Delete this conversation and its messages?")) return;
     setError("");
     try {
-      const response = await fetch("/api/conversations/" + encodeURIComponent(id), {
-        method: "DELETE",
-      });
+      const response = await fetch("/api/conversations/" + encodeURIComponent(id), { method: "DELETE" });
       const payload = await readJson(response);
       if (!response.ok) throw new Error(payload.detail || "Could not delete this conversation.");
       if (activeConversation === id) startNewConversation();
@@ -287,7 +309,7 @@ export default function Chat() {
   }
 
   return (
-    <main className={"workspace" + (sidebarOpen ? " sidebar-open" : " sidebar-closed")}>
+    <main className={"workspace " + (sidebarOpen ? "sidebar-open" : "sidebar-closed")}>
       {sidebarOpen && (
         <button
           type="button"
@@ -300,18 +322,15 @@ export default function Chat() {
       <aside className="sidebar" aria-label="Main navigation" aria-hidden={!sidebarOpen}>
         <div className="brand">
           <div className="brand-mark small">A</div>
-          <div><b>ASTU Study</b><small>Companion</small></div>
-          <button
-            type="button"
-            className="sidebar-close"
-            aria-label="Close sidebar"
-            onClick={() => setSidebarOpen(false)}
-          >×</button>
+          <div className="brand-copy"><b>ASTU Study</b><small>YOUR PERSONAL STUDY SPACE</small></div>
+          <button type="button" className="sidebar-close" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)}>×</button>
         </div>
 
-        <button className="new-chat" onClick={startNewConversation}>＋ New conversation</button>
+        <button className="new-chat" onClick={startNewConversation}>
+          <span className="new-chat-plus">＋</span> New conversation
+        </button>
 
-        <h3>CONVERSATIONS</h3>
+        <div className="sidebar-section-title"><span>YOUR HISTORY</span><span>{conversations.length}</span></div>
         <div className="side-list">
           {conversations.map((conversation) => (
             <div className="conversation-row" key={conversation.id}>
@@ -320,7 +339,8 @@ export default function Chat() {
                 onClick={() => void openConversation(conversation.id)}
                 title={conversation.title}
               >
-                {conversation.title}
+                <span className="conversation-dot" />
+                <span className="conversation-title">{conversation.title}</span>
               </button>
               <button
                 className="mini-delete"
@@ -330,28 +350,14 @@ export default function Chat() {
               >×</button>
             </div>
           ))}
-          {conversations.length === 0 && <p className="tiny">Your saved conversations will appear here.</p>}
+          {conversations.length === 0 && <p className="empty-side">Your conversations will appear here.</p>}
         </div>
 
         <div className="documents">
-          <div className="section-row">
-            <h3>MY DOCUMENTS</h3>
-            <label className={"upload" + (uploading ? " disabled" : "")}>
-              {uploading ? "…" : "＋"}
-              <input
-                ref={fileInput}
-                type="file"
-                accept="application/pdf,.pdf"
-                disabled={uploading}
-                onChange={uploadDocument}
-                aria-label="Upload a PDF"
-              />
-            </label>
-          </div>
-          <p className="upload-hint">PDF only · up to 4 MiB per file</p>
+          <div className="sidebar-section-title"><span>YOUR DOCUMENTS</span><span>{documents.length}</span></div>
           {documents.map((document) => (
             <div className="doc-row" key={document.id}>
-              <span aria-hidden="true">▤</span>
+              <span className="doc-icon"><FileIcon /></span>
               <span className="doc-name">
                 {document.filename}
                 <small>{document.status}{document.page_count ? " · " + document.page_count + " pages" : ""}</small>
@@ -364,89 +370,138 @@ export default function Chat() {
               >×</button>
             </div>
           ))}
-          {documents.length === 0 && <p className="tiny">Upload a PDF to start asking questions.</p>}
+          {documents.length === 0 && <p className="empty-side">Attach a lecture PDF in the message box to get started.</p>}
         </div>
 
-        <button className="logout" onClick={() => void logout()}>↪ Sign out</button>
+        <div className="sidebar-bottom">
+          <div className="privacy-note"><span className="privacy-dot" /> Your files and chats are private</div>
+          <button className="logout" onClick={() => void logout()}>
+            <span aria-hidden="true">↪</span> Sign out
+          </button>
+        </div>
       </aside>
 
       <section className="main-panel">
-        <header>
+        <header className="topbar">
           <div className="header-left">
-            <button
-              type="button"
-              className="menu-toggle"
-              aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
-              aria-expanded={sidebarOpen}
-              onClick={() => setSidebarOpen((open) => !open)}
-            >
-              <span /><span /><span />
+            <button type="button" className="icon-button menu-toggle" aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"} aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((open) => !open)}>
+              <MenuIcon />
             </button>
-            <div>
+            <div className="heading-copy">
               <b>Study assistant</b>
-              <p className="muted">Your private learning workspace</p>
+              <p>Your private learning workspace</p>
             </div>
           </div>
-          <span className="secure">● Private account</span>
+          <div className="topbar-actions">
+            <span className="secure"><span /> Private workspace</span>
+            <button
+              type="button"
+              className="icon-button theme-toggle"
+              aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              title={theme === "dark" ? "Light mode" : "Dark mode"}
+              onClick={() => setTheme((current) => current === "dark" ? "light" : "dark")}
+            >
+              {theme === "dark" ? <SunIcon /> : <MoonIcon />}
+            </button>
+          </div>
         </header>
 
-        <div className="messages">
+        <div className="messages" aria-live="polite">
           {initializing ? (
-            <div className="welcome"><p className="muted">Loading your study workspace…</p></div>
+            <div className="welcome"><div className="loading-mark">A</div><p className="muted">Preparing your study space…</p></div>
           ) : messages.length === 0 ? (
             <div className="welcome">
+              <div className="welcome-kicker"><span /> ASTU STUDY COMPANION</div>
               <div className="hero-icon">✦</div>
               <h1>What are you studying today?</h1>
-              <p className="muted">Upload your lecture PDFs, then ask questions, request explanations or generate practice quizzes.</p>
+              <p className="welcome-description">Your lecture notes, explained clearly. Ask questions, explore difficult topics, or turn your materials into practice.</p>
               <div className="suggestions">
-                <button onClick={() => setDraft("Explain the key concepts in my uploaded notes.")}>Explain my notes</button>
-                <button onClick={() => setDraft("Create a 5-question practice quiz from my documents.")}>Create a practice quiz</button>
-                <button onClick={() => setDraft("Summarize my uploaded documents.")}>Summarize documents</button>
+                <button onClick={() => setDraft("Explain the key concepts in my uploaded notes.")}>
+                  <span className="suggestion-symbol">✳</span><span><b>Explain my notes</b><small>Break down difficult concepts</small></span>
+                </button>
+                <button onClick={() => setDraft("Create a 5-question practice quiz from my documents.")}>
+                  <span className="suggestion-symbol">☷</span><span><b>Build a practice quiz</b><small>Test what you have learned</small></span>
+                </button>
+                <button onClick={() => setDraft("Summarize my uploaded documents.")}>
+                  <span className="suggestion-symbol">≡</span><span><b>Summarize a chapter</b><small>Review the important ideas</small></span>
+                </button>
               </div>
             </div>
           ) : (
-            messages.map((message, index) => (
-              <article className={"message " + message.role} key={message.id || index}>
-                <div className="avatar">{message.role === "user" ? "You" : "✦"}</div>
-                <div className="bubble">
-                  <div className="role-label">{message.role === "user" ? "You" : "Study Companion"}</div>
-                  <p>{message.content}</p>
-                  {!!message.sources?.length && (
-                    <div className="sources">
-                      <b>Sources</b>
-                      {message.sources.map((source, sourceIndex) => (
-                        <span key={sourceIndex}>
-                          {source.filename}{source.page ? " · page " + source.page : ""}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </article>
-            ))
+            <div className="message-list">
+              {messages.map((message, index) => (
+                <article className={"message " + message.role} key={message.id || index}>
+                  <div className={"avatar " + (message.role === "assistant" ? "assistant-avatar" : "user-avatar")}>
+                    {message.role === "user" ? "You" : "✦"}
+                  </div>
+                  <div className="bubble">
+                    <div className="role-label">{message.role === "user" ? "You" : "ASTU Study Companion"}</div>
+                    <p>{message.content}</p>
+                    {!!message.sources?.length && (
+                      <div className="sources">
+                        <b>Sources from your documents</b>
+                        {message.sources.map((source, sourceIndex) => (
+                          <span key={sourceIndex}><FileIcon /> {source.filename}{source.page ? " · page " + source.page : ""}</span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
           )}
-          {busy && <div className="thinking">Study Companion is thinking…</div>}
+          {busy && <div className="thinking"><span className="thinking-dots"><i /><i /><i /></span> Reading your notes and preparing an answer…</div>}
         </div>
 
         {(error || notice) && (
-          <p className={error ? "error inline-error" : "notice inline-error"} role="status">
-            {error || notice}
-          </p>
+          <div className={error ? "feedback feedback-error" : "feedback feedback-success"} role="status">
+            <span>{error ? "!" : "✓"}</span><p>{error || notice}</p>
+            <button type="button" aria-label="Dismiss message" onClick={() => { setError(""); setNotice(""); }}>×</button>
+          </div>
         )}
 
         <form className="composer" onSubmit={sendMessage}>
           <textarea
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder="Ask about your lecture notes…"
+            onKeyDown={handleComposerKeyDown}
+            placeholder="Message your study companion…"
             rows={2}
             disabled={initializing || busy}
+            aria-label="Write a message"
           />
-          <div className="composer-foot">
-            <span>Answers are grounded in your own uploaded documents.</span>
-            <button disabled={busy || initializing || !draft.trim()}>Send ↑</button>
+          <div className="composer-footer">
+            <div className="composer-tools">
+              <input
+                ref={fileInput}
+                className="visually-hidden"
+                type="file"
+                accept="application/pdf,.pdf"
+                disabled={uploading || initializing}
+                onChange={uploadDocument}
+                aria-label="Choose a PDF to upload"
+              />
+              <button
+                type="button"
+                className="attach-button"
+                disabled={uploading || initializing}
+                onClick={() => fileInput.current?.click()}
+                title="Attach a PDF"
+              >
+                <PaperclipIcon />
+                <span>{uploading ? "Uploading PDF…" : "Attach PDF"}</span>
+              </button>
+              <span className="composer-hint">PDF · up to 4 MiB</span>
+            </div>
+            <div className="composer-submit">
+              <span className="keyboard-hint">Enter to send · Shift + Enter for a new line</span>
+              <button className="send-button" disabled={busy || initializing || !draft.trim() || uploading}>
+                <span>Send</span><SendIcon />
+              </button>
+            </div>
           </div>
         </form>
+        <div className="bottom-caption">AI can make mistakes. Check important information against your lecture materials.</div>
       </section>
     </main>
   );
