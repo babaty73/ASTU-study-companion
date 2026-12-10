@@ -3,12 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-type Source = { filename: string; page?: number };
 type Message = {
   id?: string;
   role: "user" | "assistant";
   content: string;
-  sources?: Source[];
 };
 type Conversation = { id: string; title: string };
 type DocumentItem = {
@@ -213,7 +211,6 @@ export default function Chat() {
         {
           role: "assistant",
           content: payload.answer || "I couldn't generate a response.",
-          sources: payload.sources || [],
         },
       ]);
       await refreshLists();
@@ -437,14 +434,6 @@ export default function Chat() {
                   <div className="bubble">
                     <div className="role-label">{message.role === "user" ? "You" : "ASTU Study Companion"}</div>
                     <p>{message.content}</p>
-                    {!!message.sources?.length && (
-                      <div className="sources">
-                        <b>Sources from your documents</b>
-                        {message.sources.map((source, sourceIndex) => (
-                          <span key={sourceIndex}><FileIcon /> {source.filename}{source.page ? " · page " + source.page : ""}</span>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 </article>
               ))}
