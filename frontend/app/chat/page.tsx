@@ -41,6 +41,32 @@ function SendIcon() {
 function FileIcon() {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M8 13h8M8 17h8" /></svg>;
 }
+function SparkleIcon() {
+  return <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-2-5.8L4 11l6-2.2L12 3Z" /><path d="m19 14 .9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14Z" /></svg>;
+}
+function BookIcon() {
+  return <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v14" /><path d="M3 18V5a1 1 0 0 1 1-1h4a4 4 0 0 1 4 4 4 4 0 0 1 4-4h4a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-4a4 4 0 0 0-4 2 4 4 0 0 0-4-2H4a1 1 0 0 1-1-1Z" /></svg>;
+}
+function QuizIcon() {
+  return <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" /><path d="m3 6 1 1 2-2m-3 7 1 1 2-2m-3 7 1 1 2-2" /></svg>;
+}
+function SummaryIcon() {
+  return <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10" /></svg>;
+}
+function PlusIcon() {
+  return <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>;
+}
+function CloseIcon() {
+  return <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m18 6-12 12M6 6l12 12" /></svg>;
+}
+function SignOutIcon() {
+  return <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></svg>;
+}
+function StatusIcon({ error }: { error: boolean }) {
+  return error
+    ? <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 8v5m0 3h.01" /></svg>
+    : <svg className="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8 12 2.5 2.5L16 9" /></svg>;
+}
 
 export default function Chat() {
   const router = useRouter();
@@ -320,11 +346,11 @@ export default function Chat() {
         <div className="brand">
           <div className="brand-mark small">A</div>
           <div className="brand-copy"><b>ASTU Study</b><small>YOUR PERSONAL STUDY SPACE</small></div>
-          <button type="button" className="sidebar-close" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)}>×</button>
+          <button type="button" className="sidebar-close" aria-label="Close sidebar" onClick={() => setSidebarOpen(false)}><CloseIcon /></button>
         </div>
 
         <button className="new-chat" onClick={startNewConversation}>
-          <span className="new-chat-plus">＋</span> New conversation
+          <span className="new-chat-plus"><PlusIcon /></span> New conversation
         </button>
 
         <div className="sidebar-section-title"><span>YOUR HISTORY</span><span>{conversations.length}</span></div>
@@ -344,7 +370,7 @@ export default function Chat() {
                 onClick={() => void removeConversation(conversation.id)}
                 aria-label={"Delete " + conversation.title}
                 title="Delete conversation"
-              >×</button>
+              ><CloseIcon /></button>
             </div>
           ))}
           {conversations.length === 0 && <p className="empty-side">Your conversations will appear here.</p>}
@@ -364,7 +390,7 @@ export default function Chat() {
                 onClick={() => void removeDocument(document.id)}
                 aria-label={"Delete " + document.filename}
                 title="Delete document"
-              >×</button>
+              ><CloseIcon /></button>
             </div>
           ))}
           {documents.length === 0 && <p className="empty-side">Attach a lecture PDF in the message box to get started.</p>}
@@ -373,7 +399,7 @@ export default function Chat() {
         <div className="sidebar-bottom">
           <div className="privacy-note"><span className="privacy-dot" /> Your files and chats are private</div>
           <button className="logout" onClick={() => void logout()}>
-            <span aria-hidden="true">↪</span> Sign out
+            <SignOutIcon /> Sign out
           </button>
         </div>
       </aside>
@@ -409,18 +435,18 @@ export default function Chat() {
           ) : messages.length === 0 ? (
             <div className="welcome">
               <div className="welcome-kicker"><span /> ASTU STUDY COMPANION</div>
-              <div className="hero-icon">✦</div>
+              <div className="hero-icon"><SparkleIcon /></div>
               <h1>What are you studying today?</h1>
               <p className="welcome-description">Your lecture notes, explained clearly. Ask questions, explore difficult topics, or turn your materials into practice.</p>
               <div className="suggestions">
                 <button onClick={() => setDraft("Explain the key concepts in my uploaded notes.")}>
-                  <span className="suggestion-symbol">✳</span><span><b>Explain my notes</b><small>Break down difficult concepts</small></span>
+                  <span className="suggestion-symbol"><BookIcon /></span><span><b>Explain my notes</b><small>Break down difficult concepts</small></span>
                 </button>
                 <button onClick={() => setDraft("Create a 5-question practice quiz from my documents.")}>
-                  <span className="suggestion-symbol">☷</span><span><b>Build a practice quiz</b><small>Test what you have learned</small></span>
+                  <span className="suggestion-symbol"><QuizIcon /></span><span><b>Build a practice quiz</b><small>Test what you have learned</small></span>
                 </button>
                 <button onClick={() => setDraft("Summarize my uploaded documents.")}>
-                  <span className="suggestion-symbol">≡</span><span><b>Summarize a chapter</b><small>Review the important ideas</small></span>
+                  <span className="suggestion-symbol"><SummaryIcon /></span><span><b>Summarize a chapter</b><small>Review the important ideas</small></span>
                 </button>
               </div>
             </div>
@@ -429,7 +455,7 @@ export default function Chat() {
               {messages.map((message, index) => (
                 <article className={"message " + message.role} key={message.id || index}>
                   <div className={"avatar " + (message.role === "assistant" ? "assistant-avatar" : "user-avatar")}>
-                    {message.role === "user" ? "You" : "✦"}
+                    {message.role === "user" ? "You" : <SparkleIcon />}
                   </div>
                   <div className="bubble">
                     <div className="role-label">{message.role === "user" ? "You" : "ASTU Study Companion"}</div>
@@ -444,8 +470,8 @@ export default function Chat() {
 
         {(error || notice) && (
           <div className={error ? "feedback feedback-error" : "feedback feedback-success"} role="status">
-            <span>{error ? "!" : "✓"}</span><p>{error || notice}</p>
-            <button type="button" aria-label="Dismiss message" onClick={() => { setError(""); setNotice(""); }}>×</button>
+            <StatusIcon error={Boolean(error)} /><p>{error || notice}</p>
+            <button type="button" aria-label="Dismiss message" onClick={() => { setError(""); setNotice(""); }}><CloseIcon /></button>
           </div>
         )}
 
